@@ -1,6 +1,6 @@
 [package]
 protocol = [1, 1]
-version = "0.1.3"
+version = "0.1.4"
 name = { en = "IM Enhance", zh = "IM 增强", ja = "IM 拡張" }
 summary = { en = "When someone asks to join a QQ group, post a notice in the group and mention the admins.", zh = "有人申请加群时，在群里发一条提示并 @ 管理员。", ja = "誰かが QQ グループへの参加を申請したら、グループに通知を投稿して管理者をメンションします。" }
 author = "Krits03"
@@ -30,7 +30,7 @@ max = 200
 layers = ["system"]
 applies = "now"
 name = { en = "Notice text", zh = "提示文字", ja = "通知の文" }
-description = { en = "Text posted in the group, leave empty to use the default three lines. Placeholders: {name} nickname, {user} QQ number, {question} the group's join question, {answer} what the applicant wrote; write \n for a line break.", zh = "发到群里的文字，留空用默认的三行。可用 {name} 昵称、{user} QQ 号、{question} 入群问题、{answer} 申请人的答案；换行写 \n。", ja = "グループに投稿する文です。空なら既定の三行を使います。使える置き換え：{name} ニックネーム、{user} QQ 番号、{question} 参加質問、{answer} 申請者の答え。改行は \n。" }
+description = { en = "Text posted in the group, leave empty to use the default notice. Placeholders: {name} nickname, {user} QQ number, {question} the group's join question, {answer} what the applicant wrote; write \n for a line break.", zh = "发到群里的文字，留空用默认提示。可用 {name} 昵称、{user} QQ 号、{question} 入群问题、{answer} 申请人的答案；换行写 \n。", ja = "グループに投稿する文です。空なら既定の三行を使います。使える置き換え：{name} ニックネーム、{user} QQ 番号、{question} 参加質問、{answer} 申請者の答え。改行は \n。" }
 
 [settings.at_admins]
 type = "bool"
