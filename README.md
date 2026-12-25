@@ -4,7 +4,7 @@
 
 ## 功能
 
-有人申请加入 QQ 群时，在群里发一条提示，并 @ 群主和管理员。
+有人申请加入 QQ 群时，在群里发一条提示，并 @ 群主和管理员。提示默认三行：昵称(QQ号)、入群问题、申请人的答案。
 
 - 挂在 `chat.hook.event` 上，只读事件，只往群里发消息
 - 用 `chat.action` 查群成员列表，找出群主和管理员，再用 `send_group_msg` 发提示
@@ -22,7 +22,7 @@ miyu pkg install miyu-im-enhance
 
 | 项 | 默认 | 说明 |
 |---|---|---|
-| `miyu-im-enhance.text` | `有新入群申请：{user}，附言：{comment}` | 发到群里的文字。`{user}` 是申请人的 QQ 号，`{comment}` 是他写的附言或问题的答案 |
+| `miyu-im-enhance.text` | 留空用默认三行：`{name}({user})` / `问题：{question}` / `答案：{answer}` | 发到群里的文字。可用 `{name}` 昵称、`{user}` QQ 号、`{question}` 入群问题、`{answer}` 申请人的答案；换行写 `\n` |
 | `miyu-im-enhance.at_admins` | 开 | 在提示前面 @ 群主和管理员 |
 
 ## 许可证

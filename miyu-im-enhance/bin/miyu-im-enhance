@@ -6,7 +6,7 @@ import sys
 import threading
 
 PKG = "miyu-im-enhance"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 
 lock = threading.Lock()
 pending = {}
@@ -81,6 +81,46 @@ def admins_of(bot, platform, group):
     return ids
 
 
+def data_of(result):
+    if isinstance(result, dict):
+        data = result.get("data")
+        if data is None and isinstance(result.get("result"), dict):
+            data = result["result"].get("data")
+        return data
+    return None
+
+
+def nickname_of(bot, platform, user):
+    result, error = chat_action(bot, platform, "get_stranger_info", {"user_id": user})
+    if error:
+        return ""
+    data = data_of(result)
+    if isinstance(data, dict):
+        name = data.get("nickname") or data.get("remark") or ""
+        if isinstance(name, str):
+            return name.strip()
+    return ""
+
+
+def question_of(bot, platform, group):
+    result, error = chat_action(bot, platform, "get_group_admin_settings", {"group_id": group})
+    if error:
+        return ""
+    data = data_of(result)
+    if isinstance(data, dict):
+        question = data.get("group_question") or ""
+        if isinstance(question, str):
+            return question.strip()
+    return ""
+
+
+def one_line(value, limit=200):
+    text = str(value or "").strip().replace("\r", " ").replace("\n", " ")
+    if len(text) > limit:
+        text = text[:limit] + "…"
+    return text
+
+
 def notify(params):
     try:
         event = params.get("event") or {}
@@ -94,20 +134,24 @@ def notify(params):
         user = event.get("user_id")
         if group is None or user is None:
             return
-        comment = str(event.get("comment") or "").strip().replace("\r", " ").replace("\n", " ")
-        if len(comment) > 200:
-            comment = comment[:200] + "…"
+        name = nickname_of(bot, platform, user)
+        question = question_of(bot, platform, group)
+        answer = one_line(event.get("comment"))
 
-        template = config.get("miyu-im-enhance.text") or "有新入群申请：{user}，附言：{comment}"
-        text = template.replace("{user}", str(user)).replace("{comment}", comment or "（空）")
+        template = config.get("miyu-im-enhance.text") or "{name}({user})\n问题：{question}\n答案：{answer}"
+        text = (template
+                .replace("{name}", name or "未知昵称")
+                .replace("{user}", str(user))
+                .replace("{question}", question or "（无）")
+                .replace("{answer}", answer or "（无）"))
         if not text.strip():
-            text = "有新入群申请：%s" % user
+            text = "%s(%s)" % (name or "未知昵称", user)
 
         message = []
         if config.get("miyu-im-enhance.at_admins", True):
             for uid in admins_of(bot, platform, group):
                 message.append({"type": "at", "data": {"qq": uid}})
-            message.append({"type": "text", "data": {"text": " " + text}})
+            message.append({"type": "text", "data": {"text": "\n" + text}})
         else:
             message.append({"type": "text", "data": {"text": text}})
 
