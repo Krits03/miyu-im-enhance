@@ -1,0 +1,42 @@
+[package]
+protocol = [1, 1]
+version = "0.1.0"
+name = { en = "IM Enhance", zh = "IM 增强", ja = "IM 拡張" }
+summary = { en = "When someone asks to join a QQ group, post a notice in the group and mention the admins.", zh = "有人申请加群时，在群里发一条提示并 @ 管理员。", ja = "誰かが QQ グループへの参加を申請したら、グループに通知を投稿して管理者をメンションします。" }
+author = "Krits03"
+upstream = "https://github.com/Krits03/miyu-im-enhance"
+license = "MIT"
+
+[command]
+name = "miyu-im-enhance"
+program = "miyu-im-enhance"
+about = { en = "QQ join request notices", zh = "入群申请提示", ja = "QQ 参加申請の通知" }
+
+[process]
+args = ["serve"]
+start = "always"
+capabilities = ["packages.call"]
+
+[depends]
+packages = ["im"]
+
+[export]
+plugs = ["chat.hook"]
+methods = ["chat.hook.event"]
+
+[settings.text]
+type = "text"
+max = 200
+default = "有新入群申请：{user}，附言：{comment}"
+layers = ["system"]
+applies = "now"
+name = { en = "Notice text", zh = "提示文字", ja = "通知の文" }
+description = { en = "Text posted in the group. {user} is the applicant's QQ number, {comment} what they wrote.", zh = "发到群里的文字。{user} 是申请人的 QQ 号，{comment} 是他写的附言或问题的答案。", ja = "グループに投稿する文です。{user} は申請者の QQ 番号、{comment} は申請者のメッセージです。" }
+
+[settings.at_admins]
+type = "bool"
+default = true
+layers = ["system"]
+applies = "now"
+name = { en = "Mention the group admins", zh = "艾特管理员", ja = "管理者をメンション" }
+description = { en = "On: mention the group's owner and admins before the notice.", zh = "开启后，在提示前面 @ 群主和管理员。", ja = "オン：通知の前にグループのオーナーと管理者をメンションします。" }

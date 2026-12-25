@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+# 入群申请提示：挂在 chat.hook.event 上，收到加群申请（request / group / add）时，
+# 调 miyu 的 chat.action 往群里发一条提示，并 @ 群主和管理员。只读事件、只发群消息。
+import json
+import sys
+import threading
+
+PKG = "miyu-im-enhance"
+VERSION = "0.1.0"
+
+lock = threading.Lock()
+pending = {}
+next_id = [0]
+config = {}
+closed = threading.Event()
+
+
+def send(message):
+    with lock:
+        sys.stdout.write(json.dumps(message, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+
+def log(*args):
+    print(*args, file=sys.stderr, flush=True)
+
+
+class Call:
+    def __init__(self, method, params=None):
+        self.id = None
+        self.method = method
+        self.params = params or {}
+        self.event = threading.Event()
+        self.result = None
+        self.error = None
+
+
+def call(method, params=None, timeout=15):
+    c = Call(method, params)
+    with lock:
+        next_id[0] += 1
+        c.id = "x%d" % next_id[0]
+        pending[c.id] = c
+    send({"jsonrpc": "2.0", "id": c.id, "method": c.method, "params": c.params})
+    if not c.event.wait(timeout):
+        with lock:
+            pending.pop(c.id, None)
+        return None, "timeout"
+    with lock:
+        pending.pop(c.id, None)
+    return c.result, c.error
+
+
+def chat_action(bot, platform, action, params):
+    p = {"platform": platform, "action": action, "params": params}
+    if bot is not None:
+        p["bot"] = bot
+    return call("bus.call", {"name": "chat", "method": "action", "params": p})
+
+
+def admins_of(bot, platform, group):
+    result, error = chat_action(bot, platform, "get_group_member_list", {"group_id": group})
+    if error:
+        return []
+    data = None
+    if isinstance(result, dict):
+        data = result.get("data")
+        if data is None and isinstance(result.get("result"), dict):
+            data = result["result"].get("data")
+    if not isinstance(data, list):
+        return []
+    ids = []
+    for member in data:
+        if not isinstance(member, dict):
+            continue
+        role = str(member.get("role") or member.get("role_type") or "").lower()
+        if role in ("owner", "admin", "creator"):
+            uid = member.get("user_id")
+            if uid is not None:
+                ids.append(str(uid))
+    return ids
+
+
+def notify(params):
+    try:
+        event = params.get("event") or {}
+        if event.get("post_type") != "request":
+            return
+        if event.get("request_type") != "group" or event.get("sub_type") != "add":
+            return
+        platform = params.get("platform") or "qq"
+        bot = params.get("bot")
+        group = event.get("group_id")
+        user = event.get("user_id")
+        comment = str(event.get("comment") or "").strip().replace("\r", " ").replace("\n", " ")
+        if len(comment) > 200:
+            comment = comment[:200] + "…"
+
+        template = config.get("miyu-im-enhance.text") or "有新入群申请：{user}，附言：{comment}"
+        text = template.replace("{user}", str(user)).replace("{comment}", comment or "（空）")
+        if not text.strip():
+            text = "有新入群申请：%s" % user
+
+        message = []
+        if config.get("miyu-im-enhance.at_admins", True):
+            for uid in admins_of(bot, platform, group):
+                message.append({"type": "at", "data": {"qq": uid}})
+            message.append({"type": "text", "data": {"text": " " + text}})
+        else:
+            message.append({"type": "text", "data": {"text": text}})
+
+        result, error = chat_action(bot, platform, "send_group_msg", {"group_id": group, "message": message})
+        if error:
+            log(PKG, "send_group_msg failed:", error)
+        else:
+            log(PKG, "noticed group", group, "applicant", user, "->", result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)[:200])
+    except Exception as exc:  # 别因为一条通知把整个进程弄崩
+        log(PKG, "notify error:", repr(exc))
+
+
+def handle_method(message):
+    params = message.get("params") or {}
+    method = params.get("method")
+    # 先立刻回应：im 的挂接点最多等 1.5 秒；真正发通知另起线程
+    send({"jsonrpc": "2.0", "id": message["id"], "result": {}})
+    if method == "chat.hook.event":
+        threading.Thread(target=notify, args=(params.get("params") or {},), daemon=True).start()
+
+
+def reader():
+    try:
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                message = json.loads(line)
+            except Exception:
+                continue
+            if "method" not in message and "id" in message:
+                with lock:
+                    c = pending.get(message.get("id"))
+                if c is not None:
+                    c.result = message.get("result")
+                    c.error = message.get("error")
+                    c.event.set()
+                continue
+            method = message.get("method")
+            if method == "method.call":
+                handle_method(message)
+            elif method == "extension.config":
+                keys = ((message.get("params") or {}).get("keys") or {})
+                for key, value in keys.items():
+                    if value is None:
+                        config.pop(key, None)
+                    else:
+                        config[key] = value
+    finally:
+        closed.set()
+        sys.exit(0)
+
+
+def serve():
+    threading.Thread(target=reader, daemon=True).start()
+    result, error = call("hello", {"protocol": [1, 1], "head": {"kind": PKG, "version": VERSION}}, timeout=10)
+    if error is not None:
+        log(PKG, "hello failed:", error)
+        sys.exit(1)
+    cfg = (result or {}).get("config") or {}
+    config.update(cfg)
+    call("provide", {"tools": []}, timeout=10)
+    call("package.methods", {"methods": [{"name": "chat.hook.event"}]}, timeout=10)
+    log(PKG, "ready")
+    closed.wait()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "serve":
+        serve()
+    else:
+        print("usage: miyu miyu-im-enhance serve (started by the Miyu core)", file=sys.stderr)
+        sys.exit(2)
