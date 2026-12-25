@@ -1,6 +1,6 @@
 [package]
 protocol = [1, 1]
-version = "0.1.1"
+version = "0.1.2"
 name = { en = "IM Enhance", zh = "IM 增强", ja = "IM 拡張" }
 summary = { en = "When someone asks to join a QQ group, post a notice in the group and mention the admins.", zh = "有人申请加群时，在群里发一条提示并 @ 管理员。", ja = "誰かが QQ グループへの参加を申請したら、グループに通知を投稿して管理者をメンションします。" }
 author = "Krits03"
@@ -40,3 +40,6 @@ layers = ["system"]
 applies = "now"
 name = { en = "Mention the group admins", zh = "艾特管理员", ja = "管理者をメンション" }
 description = { en = "On: mention the group's owner and admins before the notice.", zh = "开启后，在提示前面 @ 群主和管理员。", ja = "オン：通知の前にグループのオーナーと管理者をメンションします。" }
+
+[content.im]
+dir = "im"

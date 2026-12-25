@@ -1,0 +1,7 @@
+# im 的插件：挂在 chat.hook.event 上，处理 QQ 入群申请提示。
+[plugin]
+name = { en = "IM Enhance", zh = "IM 增强", ja = "IM 拡張" }
+summary = { en = "Post a notice in the QQ group and mention the admins when someone asks to join.", zh = "有人申请加群时，在群里发一条提示并 @ 管理员。", ja = "誰かが QQ グループへの参加を申請したら、グループに通知を投稿して管理者をメンションします。" }
+platforms = ["qq"]
+venues = ["group"]
+default = true
