@@ -6,7 +6,7 @@ import sys
 import threading
 
 PKG = "miyu-im-enhance"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 lock = threading.Lock()
 pending = {}
@@ -92,6 +92,8 @@ def notify(params):
         bot = params.get("bot")
         group = event.get("group_id")
         user = event.get("user_id")
+        if group is None or user is None:
+            return
         comment = str(event.get("comment") or "").strip().replace("\r", " ").replace("\n", " ")
         if len(comment) > 200:
             comment = comment[:200] + "…"
@@ -112,6 +114,8 @@ def notify(params):
         result, error = chat_action(bot, platform, "send_group_msg", {"group_id": group, "message": message})
         if error:
             log(PKG, "send_group_msg failed:", error)
+        elif isinstance(result, dict) and result.get("status") == "failed":
+            log(PKG, "send_group_msg refused:", json.dumps(result, ensure_ascii=False)[:200])
         else:
             log(PKG, "noticed group", group, "applicant", user, "->", result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)[:200])
     except Exception as exc:  # 别因为一条通知把整个进程弄崩
@@ -137,6 +141,8 @@ def reader():
                 message = json.loads(line)
             except Exception:
                 continue
+            if not isinstance(message, dict):
+                continue
             if "method" not in message and "id" in message:
                 with lock:
                     c = pending.get(message.get("id"))
@@ -157,7 +163,6 @@ def reader():
                         config[key] = value
     finally:
         closed.set()
-        sys.exit(0)
 
 
 def serve():
@@ -165,7 +170,8 @@ def serve():
     result, error = call("hello", {"protocol": [1, 1], "head": {"kind": PKG, "version": VERSION}}, timeout=10)
     if error is not None:
         log(PKG, "hello failed:", error)
-        sys.exit(1)
+        # 只有核心明确拒绝握手（JSON-RPC error）才算配置错误；超时按普通失败处理，让核心重试
+        sys.exit(1 if isinstance(error, dict) else 0)
     cfg = (result or {}).get("config") or {}
     config.update(cfg)
     call("provide", {"tools": []}, timeout=10)

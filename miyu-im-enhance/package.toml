@@ -1,6 +1,6 @@
 [package]
 protocol = [1, 1]
-version = "0.1.0"
+version = "0.1.1"
 name = { en = "IM Enhance", zh = "IM 增强", ja = "IM 拡張" }
 summary = { en = "When someone asks to join a QQ group, post a notice in the group and mention the admins.", zh = "有人申请加群时，在群里发一条提示并 @ 管理员。", ja = "誰かが QQ グループへの参加を申請したら、グループに通知を投稿して管理者をメンションします。" }
 author = "Krits03"
