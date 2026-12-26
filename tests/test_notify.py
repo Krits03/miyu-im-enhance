@@ -192,6 +192,61 @@ class NotifyTest(unittest.TestCase):
                          "【群动态】小红(7) 的群名片改为 小红")
 
 
+class ReactTest(unittest.TestCase):
+    def setUp(self):
+        mod.config.clear()
+
+    def run_react(self, params, action_map=None):
+        calls = []
+        actions = action_map or {}
+
+        def call_action(bot, platform, action, params):
+            calls.append((bot, platform, action, params))
+            return actions.get(action, ({"status": "ok"}, None))
+
+        with mock.patch.object(mod, "chat_action", side_effect=call_action):
+            with mock.patch.object(mod, "log"):
+                mod.react(params)
+        return calls
+
+    def inbound(self, **kwargs):
+        base = {"platform": "qq", "bot": 100, "venue": "qq:group:555", "msg": "4242",
+                "sender": {"id": "qq:7", "name": "小明"}, "text": "hi",
+                "mentions_me": False, "quotes_me": False, "media": []}
+        base.update(kwargs)
+        return base
+
+    def test_disabled_when_empty(self):
+        self.assertEqual(self.run_react(self.inbound(mentions_me=True)), [])
+
+    def test_disabled_when_not_addressed(self):
+        mod.config["miyu-im-enhance.reaction_emoji"] = "289"
+        self.assertEqual(self.run_react(self.inbound()), [])
+
+    def test_mention_triggers_reaction(self):
+        mod.config["miyu-im-enhance.reaction_emoji"] = "289"
+        calls = self.run_react(self.inbound(mentions_me=True))
+        self.assertEqual(len(calls), 1)
+        bot, platform, action, params = calls[0]
+        self.assertEqual((bot, platform, action), (100, "qq", "set_msg_emoji_like"))
+        self.assertEqual(params, {"message_id": "4242", "emoji_id": "289", "set": True})
+
+    def test_quote_triggers_reaction(self):
+        mod.config["miyu-im-enhance.reaction_emoji"] = "128077"
+        calls = self.run_react(self.inbound(quotes_me=True))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][3]["emoji_id"], "128077")
+
+    def test_whitespace_around_emoji(self):
+        mod.config["miyu-im-enhance.reaction_emoji"] = " 201 "
+        calls = self.run_react(self.inbound(mentions_me=True))
+        self.assertEqual(calls[0][3]["emoji_id"], "201")
+
+    def test_missing_msg_skipped(self):
+        mod.config["miyu-im-enhance.reaction_emoji"] = "289"
+        self.assertEqual(self.run_react(self.inbound(mentions_me=True, msg=None)), [])
+
+
 class ProtocolSmokeTest(unittest.TestCase):
     def test_serve_handshake_and_fast_hook_ack(self):
         import json
@@ -221,7 +276,9 @@ class ProtocolSmokeTest(unittest.TestCase):
             for _ in range(2):
                 msg = read_line()
                 if msg.get("method") == "package.methods":
-                    self.assertEqual(msg["params"]["methods"], [{"name": "chat.hook.event"}])
+                    self.assertEqual(msg["params"]["methods"], [
+                        {"name": "chat.hook.event"}, {"name": "chat.hook.inbound"},
+                    ])
                     saw_methods = True
                 if "id" in msg:
                     proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": {}}) + "\n")
@@ -235,6 +292,16 @@ class ProtocolSmokeTest(unittest.TestCase):
             proc.stdin.flush()
             ack = read_line()
             self.assertEqual(ack, {"jsonrpc": "2.0", "id": "m1", "result": {}})
+
+            proc.stdin.write(json.dumps({
+                "jsonrpc": "2.0", "id": "m2", "method": "method.call",
+                "params": {"method": "chat.hook.inbound", "params": {
+                    "platform": "qq", "bot": 100, "msg": "4242", "mentions_me": True,
+                }},
+            }) + "\n")
+            proc.stdin.flush()
+            ack2 = read_line()
+            self.assertEqual(ack2, {"jsonrpc": "2.0", "id": "m2", "result": {"route": "pass"}})
         finally:
             proc.terminate()
             proc.wait(timeout=5)

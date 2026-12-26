@@ -1,8 +1,8 @@
 [package]
 protocol = [1, 1]
-version = "0.2.0"
+version = "0.3.0"
 name = { en = "IM Enhance", zh = "IM 增强", ja = "IM 拡張" }
-summary = { en = "Post notices in a QQ group for join requests and selected group events.", zh = "有人申请加群或发生指定群事件时，在群里发一条提示并 @ 管理员。", ja = "QQ グループへの参加申請や指定したグループイベントをグループに通知します。" }
+summary = { en = "Post notices for join requests and group events, and react with an emoji when mentioned or quoted.", zh = "入群申请与群事件提示，被 @ 或引用时给消息贴表情回应。", ja = "参加申請やグループイベントを通知し、メンションまたは引用時に絵文字リアクションを付けます。" }
 author = "Krits03"
 upstream = "https://github.com/Krits03/miyu-im-enhance"
 license = "MIT"
@@ -10,7 +10,7 @@ license = "MIT"
 [command]
 name = "miyu-im-enhance"
 program = "miyu-im-enhance"
-about = { en = "QQ join request notices", zh = "入群申请提示", ja = "QQ 参加申請の通知" }
+about = { en = "QQ group notices and emoji reactions", zh = "QQ 群提示与表情回应", ja = "QQ グループ通知と絵文字リアクション" }
 
 [process]
 args = ["serve"]
@@ -22,7 +22,7 @@ packages = ["im"]
 
 [export]
 plugs = ["chat.hook"]
-methods = ["chat.hook.event"]
+methods = ["chat.hook.event", "chat.hook.inbound"]
 
 [settings.text]
 type = "text"
@@ -64,6 +64,14 @@ layers = ["system"]
 applies = "now"
 name = { en = "Mention admins on group events", zh = "群事件也艾特管理员", ja = "グループイベントでも管理者をメンション" }
 description = { en = "On: mention the group's owner and admins before group event notices (join requests always follow at_admins).", zh = "开启后，群事件提示前面也 @ 群主和管理员（入群申请仍按 at_admins）。", ja = "オン：グループイベント通知の前にもオーナーと管理者をメンションします（参加申請は at_admins に従います）。" }
+
+[settings.reaction_emoji]
+type = "text"
+max = 32
+layers = ["system"]
+applies = "now"
+name = { en = "Emoji reaction on mention / quote", zh = "被 @ 或引用时贴表情", ja = "メンション・引用時に絵文字を付ける" }
+description = { en = "When someone @-mentions or quotes the bot in a group, add an emoji reaction to that message. Leave empty to disable. Enter one QQ emoji ID: system emoji numbers (e.g. 289 = eyes, 201 = thumbs up, 76 = like) or Unicode code point decimals (e.g. 128077 = 👍). See https://bot.q.qq.com/wiki/develop/api-v2/openapi/emoji/model.html", zh = "群里有人 @ 机器人或引用机器人消息时，给那条消息贴一个表情回应，留空则关闭。填一个 QQ 表情编号：系统表情数字（如 289 睁眼、201 点赞、76 赞）或 Unicode 表情码点十进制（如 128077 👍）。表情表见 https://bot.q.qq.com/wiki/develop/api-v2/openapi/emoji/model.html", ja = "グループでボットをメンションまたは引用したとき、そのメッセージに絵文字リアクションを付けます。空なら無効。QQ の絵文字 ID を一つ入力：システム絵文字の番号（例 289 = 目、201 = いいね）または Unicode コードポイントの 10 進数（例 128077 = 👍）。一覧は https://bot.q.qq.com/wiki/develop/api-v2/openapi/emoji/model.html" }
 
 [content.im]
 dir = "im"

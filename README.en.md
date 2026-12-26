@@ -4,9 +4,22 @@ An enhancement plugin for [Connect Messaging (im)](https://github.com/miyu-agent
 
 ## What it does
 
-When someone asks to join a QQ group, post a notice in the group and mention the owner and admins. The default notice: `【入群申请】` / `nickname(QQ number)` / `问题：…` / `答案：…` / `请管理员审核`.
+- **Join request notices**: When someone asks to join a QQ group, post a notice in the group and mention the owner and admins. Default notice: `【入群申请】` / `nickname(QQ number)` / `问题：…` / `答案：…` / `请管理员审核`.
+- **Emoji reactions**: When someone @-mentions or quotes the bot in a group, add an emoji reaction to that message (the emoji count under the message). Disabled when the setting is empty.
+- **Group event notices**: Optionally post notices for joins, leaves, mutes and other group events (all off by default to avoid noise).
 
-You can also enable notices for other group events (all off by default to avoid noise):
+Hooks `chat.hook.event` and `chat.hook.inbound`; read-only on events, only calls `chat.action`. Join approval (the `im` group admin plugin) keeps working as before. Skips the bot itself, group-wide mutes (`user_id = 0`) and non-group events.
+
+### Emoji reactions
+
+Set `miyu-im-enhance.reaction_emoji` to one QQ emoji ID to enable. IDs come from the [QQ bot emoji object table](https://bot.q.qq.com/wiki/develop/api-v2/openapi/emoji/model.html):
+
+- System emoji (`EmojiType=1`): numeric IDs, e.g. `289` eyes, `201` thumbs up, `76` like, `319` heart hands, `182` laughing with tears, `14` smile
+- Unicode emoji (`EmojiType=2`): decimal code points, e.g. `128077` 👍, `128079` 👏, `128293` 🔥, `127881` 🎉
+
+Leave empty to disable. The setting uses `applies = "now"`, so changes take effect immediately.
+
+### Group event notices
 
 | `events` value | Event | Default text |
 |---|---|---|
@@ -21,10 +34,6 @@ You can also enable notices for other group events (all off by default to avoid 
 | `poke` | Someone poked in the group | `{name}({user}) 拍了拍 {target}` |
 | `essence` | Essence message changed | `{operator} 设为精华消息` / `取消精华消息` |
 
-- Hooks `chat.hook.event`; read-only on events, only sends a group message
-- Uses `chat.action` to look up admins, nicknames and the join question, then posts with `send_group_msg`
-- Skips the bot itself, group-wide mutes (`user_id = 0`) and non-group events; join approval (the `im` group admin plugin) keeps working as before
-
 ## Install
 
 ```sh
@@ -37,6 +46,7 @@ Requires the `im` package.
 
 | Key | Default | Meaning |
 |---|---|---|
+| `miyu-im-enhance.reaction_emoji` | empty (off) | Emoji ID to react with when @-mentioned or quoted; see the ID list above |
 | `miyu-im-enhance.text` | empty means the default join request notice | Text posted in the group. Placeholders: `{name}` nickname, `{user}` QQ number, `{question}` the group's join question, `{answer}` what the applicant wrote, `{group}` group number; write `\n` for a line break |
 | `miyu-im-enhance.at_admins` | on | Mention the group owner and admins before join request notices |
 | `miyu-im-enhance.events` | empty (no extra events) | List of extra group events to post, see the table above |

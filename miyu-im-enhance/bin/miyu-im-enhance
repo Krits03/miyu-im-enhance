@@ -7,7 +7,7 @@ import sys
 import threading
 
 PKG = "miyu-im-enhance"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 DEFAULT_JOIN_TEXT = "【入群申请】\n{name}({user})\n问题：{question}\n答案：{answer}\n请管理员审核"
 
@@ -325,13 +325,47 @@ def notify(params):
         log(PKG, "notify error:", repr(exc))
 
 
+def react(params):
+    """被 @ 或引用时，给那条消息贴一个表情回应。"""
+    try:
+        emoji = config.get("miyu-im-enhance.reaction_emoji")
+        if not isinstance(emoji, str):
+            emoji = str(emoji or "")
+        emoji = emoji.strip()
+        if not emoji:
+            return
+        if not (params.get("mentions_me") or params.get("quotes_me")):
+            return
+        msg = params.get("msg")
+        if msg is None or str(msg) == "":
+            return
+        platform = params.get("platform") or "qq"
+        bot = params.get("bot")
+        result, error = chat_action(bot, platform, "set_msg_emoji_like", {
+            "message_id": str(msg), "emoji_id": emoji, "set": True,
+        })
+        body = result.get("result") if isinstance(result, dict) and isinstance(result.get("result"), dict) else result
+        if error:
+            log(PKG, "set_msg_emoji_like failed:", error)
+        elif isinstance(body, dict) and body.get("status") == "failed":
+            log(PKG, "set_msg_emoji_like refused:", json.dumps(body, ensure_ascii=False)[:200])
+        else:
+            log(PKG, "reacted", msg, "emoji", emoji)
+    except Exception as exc:  # 别因为一条表情把整个进程弄崩
+        log(PKG, "react error:", repr(exc))
+
+
 def handle_method(message):
     params = message.get("params") or {}
     method = params.get("method")
-    # 先立刻回应：im 的挂接点最多等 1.5 秒；真正发通知另起线程
-    send({"jsonrpc": "2.0", "id": message.get("id"), "result": {}})
-    if method == "chat.hook.event":
-        threading.Thread(target=notify, args=(params.get("params") or {},), daemon=True).start()
+    # 先立刻回应：im 的挂接点最多等 1.5 秒；真正做事另起线程
+    if method == "chat.hook.inbound":
+        send({"jsonrpc": "2.0", "id": message.get("id"), "result": {"route": "pass"}})
+        threading.Thread(target=react, args=(params.get("params") or {},), daemon=True).start()
+    else:
+        send({"jsonrpc": "2.0", "id": message.get("id"), "result": {}})
+        if method == "chat.hook.event":
+            threading.Thread(target=notify, args=(params.get("params") or {},), daemon=True).start()
 
 
 def reader():
@@ -380,7 +414,10 @@ def serve():
     cfg = (result or {}).get("config") or {}
     config.update(cfg)
     call("provide", {"tools": []}, timeout=10)
-    call("package.methods", {"methods": [{"name": "chat.hook.event"}]}, timeout=10)
+    call("package.methods", {"methods": [
+        {"name": "chat.hook.event"},
+        {"name": "chat.hook.inbound"},
+    ]}, timeout=10)
     log(PKG, "ready")
     closed.wait()
 
