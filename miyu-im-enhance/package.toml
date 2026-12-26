@@ -1,6 +1,6 @@
 [package]
 protocol = [1, 1]
-version = "0.3.0"
+version = "0.2.1"
 name = { en = "IM Enhance", zh = "IM 增强", ja = "IM 拡張" }
 summary = { en = "Post notices for join requests and group events, and react with an emoji when mentioned or quoted.", zh = "入群申请与群事件提示，被 @ 或引用时给消息贴表情回应。", ja = "参加申請やグループイベントを通知し、メンションまたは引用時に絵文字リアクションを付けます。" }
 author = "Krits03"
