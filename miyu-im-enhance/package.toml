@@ -1,8 +1,8 @@
 [package]
 protocol = [1, 1]
-version = "0.1.4"
+version = "0.2.0"
 name = { en = "IM Enhance", zh = "IM 增强", ja = "IM 拡張" }
-summary = { en = "When someone asks to join a QQ group, post a notice in the group and mention the admins.", zh = "有人申请加群时，在群里发一条提示并 @ 管理员。", ja = "誰かが QQ グループへの参加を申請したら、グループに通知を投稿して管理者をメンションします。" }
+summary = { en = "Post notices in a QQ group for join requests and selected group events.", zh = "有人申请加群或发生指定群事件时，在群里发一条提示并 @ 管理员。", ja = "QQ グループへの参加申請や指定したグループイベントをグループに通知します。" }
 author = "Krits03"
 upstream = "https://github.com/Krits03/miyu-im-enhance"
 license = "MIT"
@@ -30,7 +30,7 @@ max = 200
 layers = ["system"]
 applies = "now"
 name = { en = "Notice text", zh = "提示文字", ja = "通知の文" }
-description = { en = "Text posted in the group, leave empty to use the default notice. Placeholders: {name} nickname, {user} QQ number, {question} the group's join question, {answer} what the applicant wrote; write \n for a line break.", zh = "发到群里的文字，留空用默认提示。可用 {name} 昵称、{user} QQ 号、{question} 入群问题、{answer} 申请人的答案；换行写 \n。", ja = "グループに投稿する文です。空なら既定の三行を使います。使える置き換え：{name} ニックネーム、{user} QQ 番号、{question} 参加質問、{answer} 申請者の答え。改行は \n。" }
+description = { en = "Text posted in the group, leave empty to use the default notice. Placeholders: {name} nickname, {user} QQ number, {question} the group's join question, {answer} what the applicant wrote; write \\n for a line break.", zh = "发到群里的文字，留空用默认提示。可用 {name} 昵称、{user} QQ 号、{question} 入群问题、{answer} 申请人的答案；换行写 \\n。", ja = "グループに投稿する文です。空なら既定の三行を使います。使える置き換え：{name} ニックネーム、{user} QQ 番号、{question} 参加質問、{answer} 申請者の答え。改行は \\n。" }
 
 [settings.at_admins]
 type = "bool"
@@ -39,6 +39,31 @@ layers = ["system"]
 applies = "now"
 name = { en = "Mention the group admins", zh = "艾特管理员", ja = "管理者をメンション" }
 description = { en = "On: mention the group's owner and admins before the notice.", zh = "开启后，在提示前面 @ 群主和管理员。", ja = "オン：通知の前にグループのオーナーと管理者をメンションします。" }
+
+[settings.events]
+type = "list"
+element = "text"
+max = 32
+layers = ["system"]
+applies = "now"
+name = { en = "Extra group events", zh = "额外播报的群事件", ja = "追加で通知するグループイベント" }
+description = { en = "Leave empty to only notice join requests. Choose from: join, leave, kick, ban, unban, recall, admin, card, poke, essence.", zh = "留空只提示入群申请。可选：join 进群、leave 退群、kick 被移出群聊、ban 禁言、unban 解禁、recall 撤回消息、admin 管理员变更、card 群名片变更、poke 拍一拍、essence 精华消息。", ja = "空なら参加申請のみ通知します。選べる値：join、leave、kick、ban、unban、recall、admin、card、poke、essence。" }
+
+[settings.event_text]
+type = "text"
+max = 400
+layers = ["system"]
+applies = "now"
+name = { en = "Group event notice text", zh = "群事件提示文字", ja = "グループイベント通知文" }
+description = { en = "Text posted for the events above; empty uses a built-in sentence per event. Placeholders: {kind} event name, {name} member nickname, {user} QQ number, {operator} operator, {duration} mute seconds, {card} new card, {target} poked member, {message} message id, {group} group number; write \\n for a line break.", zh = "上面这些事件发到群里的文字，留空用每种事件自带的默认文案。可用 {kind} 事件名、{name} 当事人昵称、{user} QQ 号、{operator} 操作者、{duration} 禁言秒数、{card} 新群名片、{target} 被拍的人、{message} 消息编号、{group} 群号；换行写 \\n。", ja = "上のイベントでグループに投稿する文です。空ならイベントごとの既定文を使います。置き換え：{kind} イベント名、{name} ニックネーム、{user} QQ 番号、{operator} 操作者、{duration} 禁言秒数、{card} 新しい名刺、{target} 拍された人、{message} メッセージ番号、{group} グループ番号；改行は \\n。" }
+
+[settings.event_at_admins]
+type = "bool"
+default = false
+layers = ["system"]
+applies = "now"
+name = { en = "Mention admins on group events", zh = "群事件也艾特管理员", ja = "グループイベントでも管理者をメンション" }
+description = { en = "On: mention the group's owner and admins before group event notices (join requests always follow at_admins).", zh = "开启后，群事件提示前面也 @ 群主和管理员（入群申请仍按 at_admins）。", ja = "オン：グループイベント通知の前にもオーナーと管理者をメンションします（参加申請は at_admins に従います）。" }
 
 [content.im]
 dir = "im"

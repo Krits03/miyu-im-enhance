@@ -1,12 +1,30 @@
 #!/usr/bin/env python3
-# 入群申请提示：挂在 chat.hook.event 上，收到加群申请（request / group / add）时，
-# 调 miyu 的 chat.action 往群里发一条提示，并 @ 群主和管理员。只读事件、只发群消息。
+# 群事件提示：挂在 chat.hook.event 上，收到加群申请（request / group / add）或开启的群通知
+# （notice）时，调 miyu 的 chat.action 往群里发一条提示，可选 @ 群主和管理员。
+# 只读事件、只发群消息；入群审批（im 的群管理插件）照常工作。
 import json
 import sys
 import threading
 
 PKG = "miyu-im-enhance"
-VERSION = "0.1.4"
+VERSION = "0.2.0"
+
+DEFAULT_JOIN_TEXT = "【入群申请】\n{name}({user})\n问题：{question}\n答案：{answer}\n请管理员审核"
+
+# 可额外开启的群事件：编号 -> (中文名, 默认文案)。
+# 默认一个都不开，升级后行为与 0.1.x 一致。
+EVENTS = {
+    "join": ("进群", "【群动态】{name}({user}) 加入了群聊"),
+    "leave": ("退群", "【群动态】{name}({user}) 退出了群聊"),
+    "kick": ("被移出群聊", "【群动态】{name}({user}) 被 {operator} 移出了群聊"),
+    "ban": ("禁言", "【群动态】{name}({user}) 被 {operator} 禁言 {duration} 秒"),
+    "unban": ("解除禁言", "【群动态】{name}({user}) 被 {operator} 解除禁言"),
+    "recall": ("撤回消息", "【群动态】{operator} 撤回了一条消息"),
+    "admin": ("管理员变更", "【群动态】{name}({user}) {kind}"),
+    "card": ("群名片变更", "【群动态】{name}({user}) 的群名片改为 {card}"),
+    "poke": ("拍一拍", "【群动态】{name}({user}) 拍了拍 {target}"),
+    "essence": ("精华消息", "【群动态】{operator} {kind}"),
+}
 
 lock = threading.Lock()
 pending = {}
@@ -58,15 +76,20 @@ def chat_action(bot, platform, action, params):
     return call("bus.call", {"name": "chat", "method": "action", "params": p})
 
 
-def admins_of(bot, platform, group):
-    result, error = chat_action(bot, platform, "get_group_member_list", {"group_id": group})
-    if error:
-        return []
-    data = None
+def data_of(result):
     if isinstance(result, dict):
         data = result.get("data")
         if data is None and isinstance(result.get("result"), dict):
             data = result["result"].get("data")
+        return data
+    return None
+
+
+def admins_of(bot, platform, group):
+    result, error = chat_action(bot, platform, "get_group_member_list", {"group_id": group})
+    if error:
+        return []
+    data = data_of(result)
     if not isinstance(data, list):
         return []
     ids = []
@@ -81,16 +104,11 @@ def admins_of(bot, platform, group):
     return ids
 
 
-def data_of(result):
-    if isinstance(result, dict):
-        data = result.get("data")
-        if data is None and isinstance(result.get("result"), dict):
-            data = result["result"].get("data")
-        return data
-    return None
-
-
-def nickname_of(bot, platform, user):
+def nickname_of(bot, platform, user, card=None):
+    if card:
+        text = one_line(card)
+        if text:
+            return text
     result, error = chat_action(bot, platform, "get_stranger_info", {"user_id": user})
     if error:
         return ""
@@ -121,47 +139,188 @@ def one_line(value, limit=200):
     return text
 
 
+def clean_id(value):
+    if value is None or value == "" or value == 0 or value == "0":
+        return None
+    return str(value)
+
+
+def to_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def enabled_events():
+    value = config.get("miyu-im-enhance.events")
+    if value is None:
+        return set()
+    if isinstance(value, str):
+        items = value.replace(",", " ").split()
+    elif isinstance(value, (list, tuple, set)):
+        items = value
+    else:
+        return set()
+    return {str(item).strip() for item in items if str(item).strip() in EVENTS}
+
+
+def classify_notice(event, bot):
+    """把 OneBot 的群通知认成 EVENTS 里的编号；不是要播报的事件返回 None。"""
+    if event.get("post_type") != "notice" or event.get("group_id") is None:
+        return None
+    ntype = event.get("notice_type")
+    sub = event.get("sub_type")
+    user = clean_id(event.get("user_id"))
+    operator = clean_id(event.get("operator_id"))
+    bot_id = clean_id(bot)
+    duration = to_int(event.get("duration"))
+    info = {
+        "key": None,
+        "kind": "",
+        "user": user,
+        "operator": operator,
+        "duration": duration,
+        "card": "",
+        "target": clean_id(event.get("target_id")),
+        "message": str(event.get("message_id") or ""),
+    }
+    if ntype == "group_increase" and sub in ("approve", "invite"):
+        info.update(key="join", kind="进群")
+    elif ntype == "group_decrease" and sub == "leave":
+        info.update(key="leave", kind="退群")
+    elif ntype == "group_decrease" and sub == "kick":  # kick_me 是机器人自己被踢，不播报
+        info.update(key="kick", kind="被移出了群聊")
+    elif ntype == "group_ban" and sub in ("ban", "lift_ban"):
+        if sub == "lift_ban" or duration == 0:
+            info.update(key="unban", kind="解除禁言")
+        else:
+            info.update(key="ban", kind="禁言")
+    elif ntype == "group_recall":
+        who = operator or user
+        info.update(key="recall", kind="撤回消息", user=who, operator=who)
+    elif ntype == "group_admin" and sub in ("set", "unset"):
+        info.update(key="admin", kind="被设为管理员" if sub == "set" else "被取消管理员")
+    elif ntype == "group_card":
+        info.update(key="card", kind="群名片变更", card=one_line(event.get("card_new") or event.get("card")))
+    elif ntype == "notify" and sub == "poke":
+        info.update(key="poke", kind="拍一拍", operator=None)
+    elif ntype in ("group_essence", "essence") and sub in ("add", "delete"):
+        who = operator or user
+        info.update(key="essence", kind="设为精华消息" if sub == "add" else "取消精华消息",
+                    user=who, operator=who)
+    else:
+        return None
+    # 机器人自己、0 号（全员禁言 / 系统事件）不播报，免得发不出去或刷屏。
+    if info["user"] in (None, bot_id):
+        return None
+    return info
+
+
+def render(template, values):
+    text = template
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", str(value))
+    return text
+
+
+def build_message(bot, platform, group, text, at_admins):
+    message = []
+    if at_admins:
+        for uid in admins_of(bot, platform, group):
+            message.append({"type": "at", "data": {"qq": uid}})
+        message.append({"type": "text", "data": {"text": "\n" + text}})
+    else:
+        message.append({"type": "text", "data": {"text": text}})
+    return message
+
+
+def post_notice(bot, platform, group, text, at_admins):
+    if not text.strip():
+        return
+    message = build_message(bot, platform, group, text, at_admins)
+    result, error = chat_action(bot, platform, "send_group_msg", {"group_id": group, "message": message})
+    body = result.get("result") if isinstance(result, dict) and isinstance(result.get("result"), dict) else result
+    if error:
+        log(PKG, "send_group_msg failed:", error)
+    elif isinstance(body, dict) and body.get("status") == "failed":
+        log(PKG, "send_group_msg refused:", json.dumps(body, ensure_ascii=False)[:200])
+
+
+def notify_join(event, platform, bot, group, user):
+    name = nickname_of(bot, platform, user)
+    question = question_of(bot, platform, group)
+    answer = one_line(event.get("comment"))
+    template = str(config.get("miyu-im-enhance.text") or DEFAULT_JOIN_TEXT)
+    template = template.replace("\\n", "\n")
+    text = render(template, {
+        "name": name or "未知昵称",
+        "user": str(user),
+        "question": question or "（无）",
+        "answer": answer or "（无）",
+        "group": str(group),
+    })
+    if not text.strip():
+        text = "%s(%s)" % (name or "未知昵称", user)
+    post_notice(bot, platform, group, text, config.get("miyu-im-enhance.at_admins", True))
+    log(PKG, "noticed group", group, "join request", user)
+
+
+def notify_event(platform, bot, group, info):
+    key = info["key"]
+    if key not in enabled_events():
+        return
+    user = info["user"]
+    card = info["card"] if key == "card" else None
+    name = nickname_of(bot, platform, user, card=card)
+    operator = info["operator"]
+    if operator:
+        op_name = nickname_of(bot, platform, operator)
+        op_text = "%s(%s)" % (op_name, operator) if op_name else operator
+    else:
+        op_text = "（无）"
+    target = info["target"]
+    if target:
+        if clean_id(bot) == target:
+            target_text = "我"
+        else:
+            t_name = nickname_of(bot, platform, target)
+            target_text = "%s(%s)" % (t_name, target) if t_name else target
+    else:
+        target_text = "（无）"
+    template = str(config.get("miyu-im-enhance.event_text") or EVENTS[key][1])
+    template = template.replace("\\n", "\n")
+    text = render(template, {
+        "kind": info["kind"],
+        "name": name or "未知昵称",
+        "user": user,
+        "operator": op_text,
+        "duration": info["duration"],
+        "card": info["card"] or "（无）",
+        "target": target_text,
+        "message": info["message"] or "（无）",
+        "group": str(group),
+    })
+    post_notice(bot, platform, group, text, config.get("miyu-im-enhance.event_at_admins", False))
+    log(PKG, "noticed group", group, "event", key, "user", user)
+
+
 def notify(params):
     try:
         event = params.get("event") or {}
-        if event.get("post_type") != "request":
-            return
-        if event.get("request_type") != "group" or event.get("sub_type") != "add":
-            return
         platform = params.get("platform") or "qq"
         bot = params.get("bot")
+        post_type = event.get("post_type")
         group = event.get("group_id")
         user = event.get("user_id")
-        if group is None or user is None:
-            return
-        name = nickname_of(bot, platform, user)
-        question = question_of(bot, platform, group)
-        answer = one_line(event.get("comment"))
-
-        template = config.get("miyu-im-enhance.text") or "【入群申请】\n{name}({user})\n问题：{question}\n答案：{answer}\n请管理员审核"
-        text = (template
-                .replace("{name}", name or "未知昵称")
-                .replace("{user}", str(user))
-                .replace("{question}", question or "（无）")
-                .replace("{answer}", answer or "（无）"))
-        if not text.strip():
-            text = "%s(%s)" % (name or "未知昵称", user)
-
-        message = []
-        if config.get("miyu-im-enhance.at_admins", True):
-            for uid in admins_of(bot, platform, group):
-                message.append({"type": "at", "data": {"qq": uid}})
-            message.append({"type": "text", "data": {"text": "\n" + text}})
-        else:
-            message.append({"type": "text", "data": {"text": text}})
-
-        result, error = chat_action(bot, platform, "send_group_msg", {"group_id": group, "message": message})
-        if error:
-            log(PKG, "send_group_msg failed:", error)
-        elif isinstance(result, dict) and result.get("status") == "failed":
-            log(PKG, "send_group_msg refused:", json.dumps(result, ensure_ascii=False)[:200])
-        else:
-            log(PKG, "noticed group", group, "applicant", user, "->", result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)[:200])
+        if post_type == "request" and event.get("request_type") == "group" and event.get("sub_type") == "add":
+            if group is None or user is None:
+                return
+            notify_join(event, platform, bot, group, user)
+        elif post_type == "notice":
+            info = classify_notice(event, bot)
+            if info is not None and group is not None:
+                notify_event(platform, bot, group, info)
     except Exception as exc:  # 别因为一条通知把整个进程弄崩
         log(PKG, "notify error:", repr(exc))
 
@@ -170,7 +329,7 @@ def handle_method(message):
     params = message.get("params") or {}
     method = params.get("method")
     # 先立刻回应：im 的挂接点最多等 1.5 秒；真正发通知另起线程
-    send({"jsonrpc": "2.0", "id": message["id"], "result": {}})
+    send({"jsonrpc": "2.0", "id": message.get("id"), "result": {}})
     if method == "chat.hook.event":
         threading.Thread(target=notify, args=(params.get("params") or {},), daemon=True).start()
 
@@ -200,6 +359,8 @@ def reader():
                 handle_method(message)
             elif method == "extension.config":
                 keys = ((message.get("params") or {}).get("keys") or {})
+                if not isinstance(keys, dict):
+                    continue
                 for key, value in keys.items():
                     if value is None:
                         config.pop(key, None)
