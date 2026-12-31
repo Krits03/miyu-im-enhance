@@ -1,6 +1,6 @@
-# miyu-im-enhance
+# Connect Messaging Enhance (miyu-im-enhance)
 
-An enhancement plugin for [Connect Messaging (im)](https://github.com/miyu-agent/miyu/blob/main/docs/en/guide/heads/im.md).
+An enhancement plugin for [Connect Messaging (im)](https://github.com/miyu-agent/miyu/blob/main/docs/en/guide/heads/im.md). Requires Miyu `2026.12.1` or newer.
 
 ## What it does
 

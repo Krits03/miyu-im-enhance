@@ -1,6 +1,6 @@
-# miyu-im-enhance
+# 接入通讯平台-增强（miyu-im-enhance）
 
-[接入通讯平台（im）](https://github.com/miyu-agent/miyu/blob/main/docs/zh/guide/heads/im.md) 的增强插件。
+[接入通讯平台（im）](https://github.com/miyu-agent/miyu/blob/main/docs/zh/guide/heads/im.md) 的增强插件，需要 Miyu `2026.12.1` 及以上。
 
 ## 功能
 

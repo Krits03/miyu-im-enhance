@@ -1,16 +1,18 @@
 [package]
 protocol = [1, 1]
-version = "0.2.1"
-name = { en = "IM Enhance", zh = "IM 增强", ja = "IM 拡張" }
+version = "0.2.2"
+miyu = "2026.12.1"
+name = { en = "Connect Messaging Enhance", zh = "接入通讯平台-增强", ja = "メッセージング接続 拡張" }
 summary = { en = "Post notices for join requests and group events, and react with an emoji when mentioned or quoted.", zh = "入群申请与群事件提示，被 @ 或引用时给消息贴表情回应。", ja = "参加申請やグループイベントを通知し、メンションまたは引用時に絵文字リアクションを付けます。" }
 author = "Krits03"
 upstream = "https://github.com/Krits03/miyu-im-enhance"
 license = "MIT"
+icon = "sparkles"
 
 [command]
 name = "miyu-im-enhance"
 program = "miyu-im-enhance"
-about = { en = "QQ group notices and emoji reactions", zh = "QQ 群提示与表情回应", ja = "QQ グループ通知と絵文字リアクション" }
+about = { en = "Connect Messaging Enhance: group notices and emoji reactions", zh = "接入通讯平台-增强：群提示与表情回应", ja = "メッセージング接続 拡張：グループ通知と絵文字リアクション" }
 
 [process]
 args = ["serve"]
